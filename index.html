@@ -212,7 +212,15 @@ data.calendar=data.calendar||{};
 data.practice=data.practice||[];
 data.dailyChecks=data.dailyChecks||{};
 
-function save(){localStorage.setItem("eclipseData",JSON.stringify(data))}
+function save(){
+  localStorage.setItem("eclipseData",JSON.stringify(data));
+
+  window.eclipsGetData=()=>data;
+
+  if(typeof window.eclipsPublishProgress==="function"){
+    window.eclipsPublishProgress(data);
+  }
+}
 function toast(t){let x=$("#toast");x.textContent=t;x.style.display="block";setTimeout(()=>x.style.display="none",2200)}
 function dayNum(){let a=new Date(data.startDate+"T00:00:00"),b=new Date();return Math.max(1,Math.min(100,Math.floor((b-a)/86400000)+1))}
 function allChapters(){return data.subjects.flatMap(s=>s.chapters.map(c=>({...c,subject:s.name})))}
@@ -461,18 +469,21 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
-
 <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+
   import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
-  onAuthStateChanged,
-  signOut
+  signOut,
+  onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
-  import { getFirestore } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
 
+import {
+  getFirestore,
+  doc,
+  setDoc
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
   const firebaseConfig = {
     apiKey: "AIzaSyBU52Kih2ZZeLFW3jRjkS66goCANaUxouU",
     authDomain: "eclips-100.firebaseapp.com",
@@ -493,10 +504,41 @@ if ("serviceWorker" in navigator) {
 
   console.log("ECLIPS Firebase connected!");
 
-const { auth, provider } = window.eclipsFirebase;
+const { auth, provider, db } = window.eclipsFirebase;
 
 let currentUser = null;
+const OWNER_UID = "eoatai0SbGfNQ0jSCkDhH4ifhvu2";
 
+window.eclipsPublishProgress = async function(appData){
+  if(!currentUser || currentUser.uid !== OWNER_UID) return;
+
+  const subjects = (appData.subjects || []).map(subject => ({
+    name: subject.name,
+    chapters: (subject.chapters || []).map(chapter => ({
+      name: chapter.name,
+      status: chapter.status
+    }))
+  }));
+
+  const all = subjects.flatMap(s => s.chapters);
+  const done = all.filter(c => c.status === "Completed").length;
+
+  const start = new Date(appData.startDate + "T00:00:00");
+  const day = Math.max(1, Math.min(100,
+    Math.floor((new Date() - start) / 86400000) + 1
+  ));
+
+  await setDoc(doc(db, "publicProgress", "main"), {
+    goal: appData.goal,
+    startDate: appData.startDate,
+    day: day,
+    total: all.length,
+    done: done,
+    percent: all.length ? Math.round(done / all.length * 100) : 0,
+    subjects: subjects,
+    updatedAt: new Date().toISOString()
+  });
+};
 const loginBtn = document.createElement("button");
 loginBtn.textContent = "Sign in with Google";
 
@@ -528,13 +570,28 @@ loginBtn.addEventListener("click", async () => {
   }
 });
 
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
   currentUser = user;
+
   loginBtn.textContent = user
-    ? "Sign out (" + user.displayName + ")"
+    ? "Sign out (" + (user.displayName || "Account") + ")"
     : "Sign in with Google";
 
   console.log("Login status:", user ? user.email : "Signed out");
+
+  if(user && user.uid === OWNER_UID){
+    try {
+      const appData = window.eclipsGetData?.();
+
+      if(appData){
+        await window.eclipsPublishProgress(appData);
+        console.log("ECLIPS progress published!");
+      }
+    } catch(error) {
+      console.error("Publishing error:", error);
+      alert("Progress sync error: " + error.message);
+    }
+  }
 });
 
 </script>

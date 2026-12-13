@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECLIPS 100 — Progress</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:24px;background:#10111a;color:#eee;font-family:Arial,sans-serif}
+main{max-width:850px;margin:auto}
+header,.card{background:#1b1d29;border:1px solid #303244;border-radius:16px;padding:20px;margin-bottom:16px}
+h1{margin:0 0 8px;color:#c4b5fd}
+h2{font-size:18px;margin:0 0 14px}
+.muted{color:#a5a6b5;font-size:14px}
+.big{font-size:38px;font-weight:bold;margin:10px 0}
+.bar{height:10px;background:#303244;border-radius:20px;overflow:hidden;margin:14px 0}
+.bar span{display:block;height:100%;background:#a78bfa}
+.subject{padding:14px 0;border-bottom:1px solid #303244}
+.subject:last-child{border:0}
+.chapter{display:flex;justify-content:space-between;gap:12px;padding:8px 0;font-size:14px}
+.status{color:#c4b5fd}
+#message{color:#fca5a5}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>ECLIPS 100</h1>
+<p class="muted">Study progress · Read-only view</p>
+<p id="message">Loading latest progress...</p>
+</header>
+
+<section class="card">
+<h2>Overall progress</h2>
+<div class="big" id="percent">--%</div>
+<div class="bar"><span id="bar" style="width:0%"></span></div>
+<p class="muted" id="summary">Waiting for data...</p>
+<p class="muted" id="day"></p>
+</section>
+
+<section class="card">
+<h2>Subject-wise syllabus</h2>
+<div id="subjects"></div>
+</section>
+
+<p class="muted" id="updated"></p>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+import {
+  getFirestore,
+  doc,
+  onSnapshot
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBU52Kih2ZZeLFW3jRjkS66goCANaUxouU",
+  authDomain: "eclips-100.firebaseapp.com",
+  projectId: "eclips-100",
+  storageBucket: "eclips-100.firebasestorage.app",
+  messagingSenderId: "325049395127",
+  appId: "1:325049395127:web:c4cc77116239a7e58fea32",
+  measurementId: "G-566V54QQLS"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const message = document.getElementById("message");
+
+onSnapshot(doc(db,"publicProgress","main"), snapshot => {
+  if(!snapshot.exists()){
+    message.textContent = "Progress has not been published yet.";
+    return;
+  }
+
+  const d = snapshot.data();
+
+  document.getElementById("percent").textContent = (d.percent ?? 0) + "%";
+  document.getElementById("bar").style.width = (d.percent ?? 0) + "%";
+  document.getElementById("summary").textContent =
+    `${d.done ?? 0} of ${d.total ?? 0} chapters completed.`;
+  document.getElementById("day").textContent =
+    `Mission Day ${d.day ?? "--"} of 100`;
+
+  const container = document.getElementById("subjects");
+  container.replaceChildren();
+
+  (d.subjects || []).forEach(subject => {
+    const section = document.createElement("div");
+    section.className = "subject";
+
+    const heading = document.createElement("h3");
+    heading.textContent = subject.name;
+    section.appendChild(heading);
+
+    (subject.chapters || []).forEach(chapter => {
+      const line = document.createElement("div");
+      line.className = "chapter";
+
+      const name = document.createElement("span");
+      name.textContent = chapter.name;
+
+      const status = document.createElement("span");
+      status.className = "status";
+      status.textContent = chapter.status;
+
+      line.append(name,status);
+      section.appendChild(line);
+    });
+
+    container.appendChild(section);
+  });
+
+  message.textContent = "Latest progress loaded successfully.";
+  document.getElementById("updated").textContent =
+    d.updatedAt ? "Last updated: " + new Date(d.updatedAt).toLocaleString() : "";
+}, error => {
+  message.textContent = "Could not load progress: " + error.message;
+});
+</script>
+</body>
+</html>
