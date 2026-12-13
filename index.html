@@ -511,36 +511,32 @@ const { auth, provider, db } = window.eclipsFirebase;
 let currentUser = null;
 const OWNER_UID = "eoatai0SbGfNQ0jSCkDhH4ifhvu2";
 
+
 window.eclipsPublishProgress = async function(appData){
   if(!currentUser || currentUser.uid !== OWNER_UID) return;
 
-  const subjects = (appData.subjects || []).map(subject => ({
-    name: subject.name,
-    chapters: (subject.chapters || []).map(chapter => ({
-      name: chapter.name,
-      status: chapter.status
-    }))
-  }));
-
-  const all = subjects.flatMap(s => s.chapters);
-  const done = all.filter(c => c.status === "Completed").length;
-
-  const start = new Date(appData.startDate + "T00:00:00");
-  const day = Math.max(1, Math.min(100,
-    Math.floor((new Date() - start) / 86400000) + 1
-  ));
-
-  await setDoc(doc(db, "publicProgress", "main"), {
-    goal: appData.goal,
-    startDate: appData.startDate,
-    day: day,
-    total: all.length,
-    done: done,
-    percent: all.length ? Math.round(done / all.length * 100) : 0,
-    subjects: subjects,
+  const fullData = {
+    goal: appData.goal || "95%+",
+    startDate: appData.startDate || "2026-11-19",
+    name: "Student",
+    subjects: appData.subjects || [],
+    tasks: appData.tasks || [],
+    mistakes: appData.mistakes || [],
+    notes: appData.notes || [],
+    lectures: appData.lectures || [],
+    resources: appData.resources || [],
+    sessions: appData.sessions || [],
+    customTools: appData.customTools || [],
+    dailyChecks: appData.dailyChecks || {},
+    calendar: appData.calendar || {},
+    practice: appData.practice || [],
     updatedAt: new Date().toISOString()
-  });
+  };
+
+  await setDoc(doc(db, "publicProgress", "main"), fullData);
+  console.log("ECLIPS full data synced!");
 };
+
 const loginBtn = document.createElement("button");
 loginBtn.textContent = "Sign in with Google";
 
