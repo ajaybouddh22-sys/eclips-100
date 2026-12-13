@@ -507,6 +507,41 @@ Object.assign(notice.style, {
 });
 document.body.appendChild(notice);
 
+// READ-ONLY VIEWER LOCK
+const lockViewer = () => {
+  document.querySelectorAll("#content input, #content select, #content textarea")
+    .forEach(el => el.disabled = true);
+};
+
+const observer = new MutationObserver(lockViewer);
+observer.observe(document.getElementById("content"), {
+  childList: true,
+  subtree: true
+});
+lockViewer();
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("[onclick]");
+  if (!el) return;
+
+  const code = (el.getAttribute("onclick") || "").trim();
+  if (/^(nav\(|openYouTube\(|copyText\()/.test(code)) return;
+
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
+
+document.addEventListener("change", e => {
+  if (!e.target.closest("[onchange]")) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
+
+document.addEventListener("submit", e => {
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
+
 onSnapshot(doc(db, "publicProgress", "main"), (snapshot) => {
   if (!snapshot.exists()) {
     notice.textContent = "WAITING FOR OWNER DATA";
